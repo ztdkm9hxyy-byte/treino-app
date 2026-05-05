@@ -365,8 +365,13 @@ canvas { width: 100% !important; display: block; }
 <!-- ══ MODAL: GERENCIAR ══ -->
 <div class="overlay" id="mgmtOverlay">
   <div class="modal">
-    <div class="modal-title">Exercícios</div>
-    <div class="modal-sub">Gerencie os exercícios de cada treino</div>
+    <div class="modal-title">Gerenciar</div>
+    <div style="display:flex;gap:0;background:var(--surface2);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:14px">
+      <button id="mgmtTab-ex" onclick="setMgmtTab('ex')" style="flex:1;padding:9px;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;border:none;background:var(--red);color:#fff;cursor:pointer;letter-spacing:.5px">Exercícios</button>
+      <button id="mgmtTab-hist" onclick="setMgmtTab('hist')" style="flex:1;padding:9px;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;border:none;background:none;color:var(--muted);cursor:pointer;letter-spacing:.5px">Histórico</button>
+    </div>
+    <!-- EXERCÍCIOS TAB -->
+    <div id="mgmtTabEx">
     <div class="filter-row" id="mgmtFilter"></div>
     <div id="mgmtList"></div>
     <div class="sec-title">Adicionar exercício</div>
@@ -402,6 +407,12 @@ canvas { width: 100% !important; display: block; }
       </div>
       <input type="file" id="importInput" accept=".json" style="display:none" onchange="importData(event)">
       <div id="backupInfo" style="font-size:10px;color:var(--muted);text-align:center"></div>
+    </div>
+    </div><!-- end mgmtTabEx -->
+    <!-- HISTÓRICO TAB -->
+    <div id="mgmtTabHist" style="display:none">
+      <div style="font-size:10px;color:var(--muted);margin-bottom:12px">Toque na lixeira para deletar um treino registrado.</div>
+      <div id="mgmtHistList" style="max-height:60vh;overflow-y:auto"></div>
     </div>
     <div style="margin-top:12px">
       <button class="btn-cancel" style="width:100%" onclick="closeMgmt()">Fechar</button>
@@ -531,12 +542,12 @@ function renderExList() {
       sHTML+=`<div class="series-row">
         <div class="s-badge ${bc}" id="sb-${ex.id}-${idx}">${bl}</div>
         <div class="stepper">
-          <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'peso',-${ex.step});event.preventDefault()" onclick="stepV('${ex.id}',${idx},'peso',-${ex.step})">−</button>
+          <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'peso',-0.5);event.preventDefault()" onclick="stepV('${ex.id}',${idx},'peso',-0.5)">−</button>
           <div class="step-sep"></div>
           <span class="step-val" id="sv-p-${ex.id}-${idx}">${row.peso}</span>
           <span class="step-unit">kg</span>
           <div class="step-sep"></div>
-          <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'peso',${ex.step});event.preventDefault()" onclick="stepV('${ex.id}',${idx},'peso',${ex.step})">+</button>
+          <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'peso',0.5);event.preventDefault()" onclick="stepV('${ex.id}',${idx},'peso',0.5)">+</button>
         </div>
         <div class="stepper" style="max-width:108px">
           <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'reps',-1);event.preventDefault()" onclick="stepV('${ex.id}',${idx},'reps',-1)">−</button>
@@ -571,6 +582,38 @@ function renderExList() {
       ${ex.obs?`<div class="ex-obs">⚙ ${ex.obs}</div>`:''}
       ${isOpen?`<div class="series-panel">
         <div class="series-panel-title"><span>SÉRIES</span><span id="sp-title-${ex.id}">${done}/${total} concluídas</span></div>
+        <div style="display:flex;gap:8px;margin-bottom:12px;align-items:center">
+          <div style="flex:1">
+            <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Séries trabalho</div>
+            <div class="stepper">
+              <button class="step-btn" onclick="adjustSeries('${ex.id}','work',-1);event.stopPropagation()">−</button>
+              <div class="step-sep"></div>
+              <span class="step-val" id="sw-${ex.id}" style="font-size:16px">${ex.series}</span>
+              <div class="step-sep"></div>
+              <button class="step-btn" onclick="adjustSeries('${ex.id}','work',1);event.stopPropagation()">+</button>
+            </div>
+          </div>
+          <div style="flex:1">
+            <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Aquecimento</div>
+            <div class="stepper">
+              <button class="step-btn" onclick="adjustSeries('${ex.id}','aquec',-1);event.stopPropagation()">−</button>
+              <div class="step-sep"></div>
+              <span class="step-val" id="sa-${ex.id}" style="font-size:16px">${ex.warmup}</span>
+              <div class="step-sep"></div>
+              <button class="step-btn" onclick="adjustSeries('${ex.id}','aquec',1);event.stopPropagation()">+</button>
+            </div>
+          </div>
+          <div style="flex:1">
+            <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">Step kg</div>
+            <div class="stepper">
+              <button class="step-btn" onclick="adjustStep('${ex.id}',-0.5);event.stopPropagation()">−</button>
+              <div class="step-sep"></div>
+              <span class="step-val" id="ss-${ex.id}" style="font-size:14px">${ex.step}</span>
+              <div class="step-sep"></div>
+              <button class="step-btn" onclick="adjustStep('${ex.id}',0.5);event.stopPropagation()">+</button>
+            </div>
+          </div>
+        </div>
         ${sHTML}
         <button class="done-ex-btn" onclick="doneEx('${ex.id}')">✓ CONCLUIR EXERCÍCIO</button>
       </div>`:''}
@@ -627,6 +670,51 @@ function toggleDone(exId,idx){
 function doneEx(exId){
   seriesState[exId].forEach(r=>r.done=true);
   openCards[exId]=false; renderExList();
+}
+
+function adjustSeries(exId, type, delta) {
+  const ex = exercises.find(e=>e.id===exId);
+  if(!ex) return;
+  const rows = seriesState[exId];
+  if(type==='work') {
+    const newCount = Math.max(1, ex.series + delta);
+    if(delta > 0) {
+      // add work series at end
+      rows.push({peso:ex.peso, reps:10, done:false, type:'work'});
+    } else {
+      // remove last work series
+      const lastWork = [...rows].reverse().findIndex(r=>r.type==='work');
+      if(lastWork >= 0) rows.splice(rows.length - 1 - lastWork, 1);
+    }
+    ex.series = rows.filter(r=>r.type==='work').length;
+    const el = document.getElementById('sw-'+exId);
+    if(el) el.textContent = ex.series;
+  } else {
+    const newCount = Math.max(0, ex.warmup + delta);
+    if(delta > 0) {
+      // add aquec at start
+      rows.unshift({peso:Math.round(ex.peso*.5*4)/4, reps:10, done:false, type:'aquec'});
+    } else {
+      // remove first aquec
+      const firstAquec = rows.findIndex(r=>r.type==='aquec');
+      if(firstAquec >= 0) rows.splice(firstAquec, 1);
+    }
+    ex.warmup = rows.filter(r=>r.type==='aquec').length;
+    const el = document.getElementById('sa-'+exId);
+    if(el) el.textContent = ex.warmup;
+  }
+  storageSet(STORE_KEYS.EX, exercises);
+  openCards[exId] = true;
+  renderExList();
+}
+
+async function adjustStep(exId, delta) {
+  const ex = exercises.find(e=>e.id===exId);
+  if(!ex) return;
+  ex.step = Math.max(0.5, Math.round((ex.step + delta) * 10) / 10);
+  await storageSet(STORE_KEYS.EX, exercises);
+  const el = document.getElementById('ss-'+exId);
+  if(el) el.textContent = ex.step;
 }
 
 // ════════════════════════════════════════════════════════
@@ -925,8 +1013,53 @@ function drawLine(canvasId, labels, series, opts={}) {
 // ════════════════════════════════════════════════════════
 // MANAGE EXERCISES
 // ════════════════════════════════════════════════════════
+let mgmtTab = 'ex';
+
+function setMgmtTab(tab) {
+  mgmtTab = tab;
+  document.getElementById('mgmtTabEx').style.display   = tab==='ex'   ? 'block' : 'none';
+  document.getElementById('mgmtTabHist').style.display = tab==='hist' ? 'block' : 'none';
+  document.getElementById('mgmtTab-ex').style.background   = tab==='ex'   ? 'var(--red)' : 'none';
+  document.getElementById('mgmtTab-ex').style.color        = tab==='ex'   ? '#fff' : 'var(--muted)';
+  document.getElementById('mgmtTab-hist').style.background = tab==='hist' ? 'var(--red)' : 'none';
+  document.getElementById('mgmtTab-hist').style.color      = tab==='hist' ? '#fff' : 'var(--muted)';
+  if(tab==='hist') renderMgmtHist();
+}
+
+function renderMgmtHist() {
+  const cont = document.getElementById('mgmtHistList');
+  if(!history.length) { cont.innerHTML='<div style="color:var(--muted);font-size:11px;padding:10px 0">Nenhum treino registrado.</div>'; return; }
+  cont.innerHTML = history.map(h => `
+    <div style="display:flex;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:10px">
+      <div style="flex:1">
+        <div style="font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;color:var(--white)">${fmtDate(h.date)} <span style="color:var(--red)">${h.treino}</span></div>
+        <div style="font-size:10px;color:var(--muted);margin-top:2px">${Object.values(h.exercises).length} exercícios</div>
+      </div>
+      <button onclick="deleteSession('${h.id}')" style="width:32px;height:32px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center">🗑</button>
+    </div>`).join('');
+}
+
+async function deleteSession(id) {
+  if(!confirm('Deletar este treino? Essa ação não pode ser desfeita.')) return;
+  const h = history.find(s=>s.id===id);
+  if(h) {
+    // remove from weekLog too
+    const wk = getWeekKey(h.date);
+    if(weekLog[wk] && weekLog[wk][h.date]) {
+      delete weekLog[wk][h.date];
+      await storageSet(STORE_KEYS.WLOG, weekLog);
+    }
+  }
+  history = history.filter(s=>s.id!==id);
+  await storageSet(STORE_KEYS.HIST, history);
+  renderMgmtHist();
+  renderWeekStrip();
+}
+
 function openMgmt(){
   mgmtTreino=curTreino;
+  mgmtTab='ex';
+  setMgmtTab('ex');
   renderMgmtFilter(); renderMgmtList();
   document.getElementById('mgmtOverlay').classList.add('open');
 }
@@ -948,12 +1081,12 @@ function renderMgmtList(){
       <div style="display:flex;align-items:center;gap:8px;width:100%">
         <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;flex-shrink:0">Peso base</div>
         <div class="stepper" style="max-width:160px">
-          <button class="step-btn" onclick="changeBasePeso('${ex.id}',-${ex.step})">−</button>
+          <button class="step-btn" onclick="changeBasePeso('${ex.id}',-0.5)">−</button>
           <div class="step-sep"></div>
           <span class="step-val" id="bp-${ex.id}" style="font-size:16px">${ex.peso}</span>
           <span class="step-unit">kg</span>
           <div class="step-sep"></div>
-          <button class="step-btn" onclick="changeBasePeso('${ex.id}',${ex.step})">+</button>
+          <button class="step-btn" onclick="changeBasePeso('${ex.id}',0.5)">+</button>
         </div>
         <div style="font-size:9px;color:var(--muted)">step ${ex.step}kg</div>
       </div>
