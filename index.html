@@ -472,35 +472,44 @@ const META = 5;
 function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
 
 function fmtDate(iso) { if(!iso) return ''; const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
-function getWeekKey(date) {
-  // Parse date safely avoiding timezone issues
-  let d;
-  if (typeof date === 'string' && date.length === 10) {
-    const [y,m,dd] = date.split('-').map(Number);
-    d = new Date(y, m-1, dd);
-  } else {
-    d = new Date(date);
-  }
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day===0?-6:1);
-  const mon = new Date(d); mon.setDate(diff);
-  const yy = mon.getFullYear();
-  const mm = String(mon.getMonth()+1).padStart(2,'0');
-  const dd2 = String(mon.getDate()).padStart(2,'0');
-  return `${yy}-${mm}-${dd2}`;
-}
-
 function todayISO() {
   const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth()+1).padStart(2,'0');
-  const dd = String(d.getDate()).padStart(2,'0');
-  return `${y}-${m}-${dd}`;
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+
+function getWeekKey(dateStr) {
+  // dateStr: 'YYYY-MM-DD' or Date object
+  let y,m,d;
+  if(typeof dateStr === 'string' && dateStr.length===10){
+    [y,m,d] = dateStr.split('-').map(Number);
+  } else {
+    const dt = new Date(dateStr);
+    y=dt.getFullYear(); m=dt.getMonth()+1; d=dt.getDate();
+  }
+  // day of week: 0=Sun,1=Mon,...6=Sat
+  const dt = new Date(y, m-1, d);
+  const dow = dt.getDay(); // 0=Sun
+  // find Monday: if Sun(0) go back 6, else go back (dow-1)
+  const backDays = dow===0 ? 6 : dow-1;
+  const mon = new Date(y, m-1, d - backDays);
+  return mon.getFullYear()+'-'+String(mon.getMonth()+1).padStart(2,'0')+'-'+String(mon.getDate()).padStart(2,'0');
 }
 function getAllWeekKeys() {
   const set = new Set(Object.keys(weekLog));
   history.forEach(h => set.add(getWeekKey(h.date)));
   return [...set].sort();
+}
+
+// Migrate old weekLog if keys were stored as date instead of weekKey
+function migrateWeekLog() {
+  const fixed = {};
+  Object.keys(weekLog).forEach(k => {
+    const correctKey = getWeekKey(k);
+    if(!fixed[correctKey]) fixed[correctKey] = {};
+    Object.assign(fixed[correctKey], weekLog[k]);
+  });
+  weekLog = fixed;
+  storageSet(STORE_KEYS.WLOG, weekLog);
 }
 
 // ════════════════════════════════════════════════════════
@@ -1223,6 +1232,7 @@ async function init(){
   exercises = await storageGet(STORE_KEYS.EX, DEF_EX);
   history   = await storageGet(STORE_KEYS.HIST, []);
   weekLog   = await storageGet(STORE_KEYS.WLOG, {});
+  migrateWeekLog();
   renderWeekStrip();
   renderTSel();
   renderExList();
