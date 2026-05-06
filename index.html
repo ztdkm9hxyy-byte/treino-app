@@ -286,7 +286,6 @@ canvas { width: 100% !important; display: block; }
 <!-- ══ FIXED HEADER ══ -->
 <div id="appHeader">
   <div class="header-top">
-    <div class="logo">FORÇA<span>.</span></div>
     <div class="week-count" id="weekCount">—</div>
   </div>
   <div class="week-strip" id="weekStrip"></div>
@@ -471,13 +470,32 @@ const META = 5;
 // UTILS
 // ════════════════════════════════════════════════════════
 function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
-function todayISO() { return new Date().toISOString().split('T')[0]; }
+
 function fmtDate(iso) { if(!iso) return ''; const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
 function getWeekKey(date) {
-  const d = new Date(date); const day = d.getDay();
+  // Parse date safely avoiding timezone issues
+  let d;
+  if (typeof date === 'string' && date.length === 10) {
+    const [y,m,dd] = date.split('-').map(Number);
+    d = new Date(y, m-1, dd);
+  } else {
+    d = new Date(date);
+  }
+  const day = d.getDay();
   const diff = d.getDate() - day + (day===0?-6:1);
   const mon = new Date(d); mon.setDate(diff);
-  return mon.toISOString().split('T')[0];
+  const yy = mon.getFullYear();
+  const mm = String(mon.getMonth()+1).padStart(2,'0');
+  const dd2 = String(mon.getDate()).padStart(2,'0');
+  return `${yy}-${mm}-${dd2}`;
+}
+
+function todayISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const dd = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${dd}`;
 }
 function getAllWeekKeys() {
   const set = new Set(Object.keys(weekLog));
@@ -489,12 +507,18 @@ function getAllWeekKeys() {
 // WEEK STRIP
 // ════════════════════════════════════════════════════════
 function renderWeekStrip() {
-  const today = new Date(); const wk = getWeekKey(today); const log = weekLog[wk]||{};
-  const todayStr = todayISO(); const wkStart = new Date(wk);
+  const todayStr = todayISO();
+  const wk = getWeekKey(todayStr);
+  const log = weekLog[wk]||{};
+  const [wy,wm,wd] = wk.split('-').map(Number);
   let count=0, html='';
   for(let i=0;i<7;i++){
-    const d=new Date(wkStart); d.setDate(d.getDate()+i);
-    const iso=d.toISOString().split('T')[0]; const val=log[iso];
+    const d = new Date(wy, wm-1, wd+i);
+    const y2 = d.getFullYear();
+    const m2 = String(d.getMonth()+1).padStart(2,'0');
+    const d2 = String(d.getDate()).padStart(2,'0');
+    const iso = `${y2}-${m2}-${d2}`;
+    const val=log[iso];
     const isToday=iso===todayStr; let cls=isToday?'today':''; let lbl='';
     if(val){cls+=` done-${val}`;lbl=val;count++;}
     html+=`<div class="wday"><div class="wday-label">${DAYS[d.getDay()]}</div><div class="wday-dot ${cls}">${lbl}</div></div>`;
@@ -542,12 +566,12 @@ function renderExList() {
       sHTML+=`<div class="series-row">
         <div class="s-badge ${bc}" id="sb-${ex.id}-${idx}">${bl}</div>
         <div class="stepper">
-          <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'peso',-0.5);event.preventDefault()" onclick="stepV('${ex.id}',${idx},'peso',-0.5)">−</button>
+          <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'peso',-${ex.step});event.preventDefault()" onclick="stepV('${ex.id}',${idx},'peso',-${ex.step})">−</button>
           <div class="step-sep"></div>
           <span class="step-val" id="sv-p-${ex.id}-${idx}">${row.peso}</span>
           <span class="step-unit">kg</span>
           <div class="step-sep"></div>
-          <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'peso',0.5);event.preventDefault()" onclick="stepV('${ex.id}',${idx},'peso',0.5)">+</button>
+          <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'peso',${ex.step});event.preventDefault()" onclick="stepV('${ex.id}',${idx},'peso',${ex.step})">+</button>
         </div>
         <div class="stepper" style="max-width:108px">
           <button class="step-btn" ontouchend="stepV('${ex.id}',${idx},'reps',-1);event.preventDefault()" onclick="stepV('${ex.id}',${idx},'reps',-1)">−</button>
@@ -713,8 +737,9 @@ async function adjustStep(exId, delta) {
   if(!ex) return;
   ex.step = Math.max(0.5, Math.round((ex.step + delta) * 10) / 10);
   await storageSet(STORE_KEYS.EX, exercises);
-  const el = document.getElementById('ss-'+exId);
-  if(el) el.textContent = ex.step;
+  // re-render so series buttons pick up new step value
+  openCards[exId] = true;
+  renderExList();
 }
 
 // ════════════════════════════════════════════════════════
