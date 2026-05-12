@@ -328,7 +328,7 @@ canvas { width: 100% !important; display: block; }
         <div class="cleg"><div class="cleg-line" style="background:#888"></div>T3</div>
       </div>
     </div>
-    <div style="font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800;color:var(--white);margin-bottom:10px;letter-spacing:.3px">Sessões</div>
+    <div style="font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:800;color:var(--white);margin-bottom:10px;letter-spacing:.3px">Sessões registradas</div>
     <div class="filter-row" id="histFilter"></div>
     <div id="histList"></div>
   </div>
@@ -804,19 +804,24 @@ async function confirmReg(){
 // ════════════════════════════════════════════════════════
 function renderHistorico(){
   renderBigNums();
-  setTimeout(()=>{
-    renderFreqCharts();
-  },60);
   renderHistList();
+  // draw charts after DOM is fully painted
+  requestAnimationFrame(()=>{
+    requestAnimationFrame(()=>{
+      renderFreqCharts();
+    });
+  });
 }
 
 function renderBigNums(){
   const weeks=getAllWeekKeys();
   function statsFor(arr){
     if(!arr.length)return{avg:'0.0',consist:0};
-    const avg=arr.reduce((s,wk)=>s+Object.values(weekLog[wk]||{}).filter(Boolean).length,0)/arr.length;
-    const consist=arr.filter(wk=>Object.values(weekLog[wk]||{}).filter(Boolean).length>=META).length/arr.length*100;
-    return{avg:avg.toFixed(1),consist:Math.round(consist)};
+    const totalTreinos=arr.reduce((s,wk)=>s+Object.values(weekLog[wk]||{}).filter(Boolean).length,0);
+    const avg=totalTreinos/arr.length;
+    const metaTotal=META*arr.length; // ex: 5x * 4 semanas = 20 treinos possíveis
+    const consist=Math.min(100, Math.round((totalTreinos/metaTotal)*100));
+    return{avg:avg.toFixed(1),consist};
   }
   const last4=weeks.slice(-4); const last13=weeks.slice(-13); const all=weeks;
   const periods=[{lbl:'4 semanas',...statsFor(last4)},{lbl:'3 meses',...statsFor(last13)},{lbl:'Histórico',...statsFor(all)}];
@@ -887,9 +892,11 @@ function renderEvCards(){
     </div>`).join('');
 
   // draw charts after DOM paint
-  setTimeout(()=>{
-    exs.forEach(ex=>drawEvChart(ex.id,10));
-  },80);
+  requestAnimationFrame(()=>{
+    requestAnimationFrame(()=>{
+      exs.forEach(ex=>drawEvChart(ex.id,10));
+    });
+  });
 }
 
 function setEvPeriod(exId,n,btn){
@@ -1134,8 +1141,11 @@ async function changeBasePeso(exId, delta) {
   ex.peso = Math.max(0, Math.round((ex.peso + delta) * 10) / 10);
   delete seriesState[exId];
   await storageSet(STORE_KEYS.EX, exercises);
+  // update display in mgmt list
   const el = document.getElementById('bp-'+exId);
   if(el) el.textContent = ex.peso;
+  // also update the treino screen so new base peso shows immediately
+  renderExList();
 }
 async function delEx(id){
   if(!confirm('Remover este exercício?'))return;
@@ -1171,8 +1181,10 @@ function showTab(id,btn){
   document.getElementById(id).classList.add('active');
   btn.classList.add('active');
   document.getElementById('appContent').scrollTop=0;
-  if(id==='historico')renderHistorico();
-  if(id==='evolucao'){renderEvolucao();}
+  // Reset all canvases to avoid cross-tab size corruption
+  document.querySelectorAll('canvas').forEach(c=>{ c.width=0; c.height=0; });
+  if(id==='historico') renderHistorico();
+  if(id==='evolucao')  renderEvolucao();
 }
 
 // ════════════════════════════════════════════════════════
